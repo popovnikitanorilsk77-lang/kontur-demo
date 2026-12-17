@@ -1,0 +1,56 @@
+﻿<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Контур · Каталог</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#202427;font:16px/1.45 system-ui,sans-serif}main{max-width:760px;margin:auto;padding:26px 18px 50px}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}header{border-bottom:1px solid #c9cac4;padding-bottom:18px}strong.brand{font-size:23px;letter-spacing:-1px}.brand i{display:inline-block;width:19px;height:19px;border:6px solid #6751bf;border-radius:6px;transform:rotate(-12deg);margin-right:9px}small{color:#575e5c}.hero{position:relative;overflow:hidden;background:#d6ccff;border-radius:22px;margin:26px 0;padding:32px;isolation:isolate}.hero:after{content:"";position:absolute;z-index:-1;width:40%;height:160%;right:-13%;top:-20%;background:repeating-radial-gradient(ellipse at center,transparent 0 7px,#9986da 8px 10px);transform:rotate(22deg)}h1{font-size:clamp(34px,7vw,54px);line-height:1.04;letter-spacing:-2px;margin:0 0 12px}.hero p{margin:0;max-width:75%}nav{justify-content:flex-start;gap:8px;margin-bottom:18px}button,select{font:inherit}button{border:0;border-radius:12px;cursor:pointer;padding:12px 16px;background:white;color:inherit}nav button[aria-pressed=true],.primary{background:#242829;color:white}.item{margin:9px 0;width:100%;text-align:left;display:flex;align-items:center;gap:14px;padding:17px;border:1px solid #dedfd8}.item b,.item small{display:block}.tile{width:48px;height:48px;display:grid;place-items:center;border-radius:14px;font-weight:800;font-size:21px}.apple{background:#e5e4de}.music{background:#d6ebbb}.cloud{background:#cfdefa}.arrow{margin-left:auto;font-size:23px}.panel,dialog{background:white;border:1px solid #dedfd8;border-radius:18px;padding:22px}.panel{margin:10px 0}dialog{width:min(420px,94vw);color:inherit}dialog::backdrop{background:#15152580}h2{margin:0;font-size:23px}select,.primary{width:100%;padding:14px;border-radius:10px}select{margin:8px 0 16px;background:white}output{display:block;margin:10px 0}.total{font-weight:bold;font-size:22px}button:focus-visible,select:focus-visible{outline:3px solid #795cd0}
+</style>
+<main><header><strong class="brand"><i></i>Контур</strong><small>Демо-магазин</small></header><section class="hero"><h1>Цифровые услуги</h1><p>Пополнение Apple и подписки на сервисы</p></section><nav><button id="catalog">Каталог</button><button id="orders">Мои заказы</button></nav><section id="list" aria-live="polite"></section></main>
+<dialog id="sheet"><div class="row"><h2 id="title"></h2><button id="close" aria-label="Закрыть">×</button></div><p id="detail"></p><label>Вариант заказа<select id="variant"></select></label><div class="row"><span>Демо-цена</span><span class="total" id="price"></span></div><p><small>Тестовая покупка без списания Stars и выдачи услуги.</small></p><button class="primary" id="buy">Подтвердить тестовую оплату</button><output id="message"></output></dialog>
+<script type="application/json" id="products">
+[{"id":"apple","name":"Apple Gift Card","desc":"Пополнение баланса · США","detail":"Выберите номинал подарочной карты для аккаунта Apple с регионом США.","icon":"A","variants":[["10 USD",650],["25 USD",1550],["50 USD",3000]]},{"id":"music","name":"Spotify Premium","desc":"Музыкальная подписка","detail":"Выберите срок подписки для тестового заказа.","icon":"♫","variants":[["1 месяц",550],["3 месяца",1550]]},{"id":"cloud","name":"iCloud+","desc":"Облачное хранилище","detail":"Выберите объём хранилища на один месяц.","icon":"☁","variants":[["50 ГБ",100],["200 ГБ",250]]}]
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const products=JSON.parse($('products').textContent);
+let selected, telegram;
+if(location.protocol==='https:'){
+ const sdk=document.createElement('script');
+ sdk.src='https://telegram.org/js/telegram-web-app.js';
+ sdk.onload=()=>{telegram=window.Telegram.WebApp;telegram.ready()};
+ document.head.append(sdk);
+}
+function historyItems(){return JSON.parse(localStorage.getItem('kontur.demo.v1')||'[]')}
+function show(history){
+ $('catalog').setAttribute('aria-pressed',!history);$('orders').setAttribute('aria-pressed',history);
+ const list=$('list');list.replaceChildren();
+ if(history){
+  let items;try{items=historyItems()}catch{list.textContent='История недоступна в этом браузере.';return}
+  if(!items.length)list.textContent='Здесь появятся ваши тестовые заказы.';
+  for(const order of items){
+   const block=document.createElement('article');block.className='panel';
+   const p=products.find(x=>x.id===order.product),v=p?.variants[order.variant];if(!v)continue;
+   const name=document.createElement('b');name.textContent=p.name+' · '+v[0];
+   const meta=document.createElement('div');meta.textContent='Тестовая оплата · '+v[1]+' ★ · '+new Date(order.time).toLocaleDateString('ru');
+   block.append(name,meta);list.append(block)
+  }return
+ }
+ for(const p of products){
+  const button=document.createElement('button');button.className='item';
+  button.innerHTML='<span class="tile '+p.id+'">'+p.icon+'</span><span><b>'+p.name+'</b><small>'+p.desc+'</small></span><span class="arrow">›</span>';
+  button.onclick=()=>openProduct(p);list.append(button)
+ }
+}
+function updatePrice(){$('price').textContent=selected.variants[$('variant').selectedIndex][1]+' ★'}
+function openProduct(p){
+ selected=p;$('title').textContent=p.name;$('detail').textContent=p.detail;
+ $('variant').replaceChildren(...p.variants.map(v=>new Option(v[0])));updatePrice();
+ $('message').textContent='';$('sheet').showModal()
+}
+$('variant').onchange=updatePrice;$('close').onclick=()=>$('sheet').close();
+$('catalog').onclick=()=>show(false);$('orders').onclick=()=>show(true);
+$('buy').onclick=()=>{
+ const order={id:crypto.randomUUID(),product:selected.id,variant:$('variant').selectedIndex,time:Date.now()};
+ try{localStorage.setItem('kontur.demo.v1',JSON.stringify([order,...historyItems()]))}catch{$('message').textContent='Не удалось сохранить заказ. Разрешите локальное хранилище.';return}
+ $('sheet').close();show(true);
+ if(telegram?.platform && telegram.platform!=='unknown')telegram.sendData(JSON.stringify(order))
+};show(false)
+</script></html>
